@@ -1,7 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { main, parseFlags } from "../src/cli.ts";
+import { main, parseFlags, readIgnoreFile } from "../src/cli.ts";
 
 const fixture = (name: string) =>
   fileURLToPath(new URL(`../fixtures/${name}`, import.meta.url));
@@ -101,4 +104,76 @@ test("--ignore with a rule that doesn't exist is a usage error", () => {
 test("--strict turns on the opt-in rules", () => {
   assert.equal(parseFlags(["--strict"]).strict, true);
   assert.equal(parseFlags([]).strict, false);
+});
+
+function inDir<T>(files: Record<string, string>, fn: (dir: string) => T): T {
+  const dir = mkdtempSync(join(tmpdir(), "homelab-audit-"));
+  const cwd = process.cwd();
+  for (const [name, text] of Object.entries(files))
+    writeFileSync(join(dir, name), text);
+  process.chdir(dir);
+  try {
+    return fn(dir);
+  } finally {
+    process.chdir(cwd);
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const RISKY = `services:
+  app:
+    image: nginx:1.27
+    restart: unless-stopped
+    privileged: true
+`;
+
+test(".homelab-audit.yml leaves out the rules it lists, merged with --ignore", () => {
+  inDir(
+    { "compose.yml": RISKY, ".homelab-audit.yml": "ignore:\n  - hl001\n" },
+    (dir) => {
+      assert.deepEqual(readIgnoreFile(dir), ["HL001"]);
+      const lines: string[] = [];
+      const log = console.log;
+      console.log = (s: string) => lines.push(s);
+      try {
+        assert.equal(main(["--json", "--ignore", "HL009"]), 0);
+      } finally {
+        console.log = log;
+      }
+      const [report] = JSON.parse(lines.join("\n"));
+      assert.deepEqual(report.findings, []);
+      assert.deepEqual(report.ignored, ["HL001", "HL009"]);
+    },
+  );
+});
+
+test("without an ignore file nothing is left out", () => {
+  inDir({ "compose.yml": RISKY }, (dir) => {
+    assert.deepEqual(readIgnoreFile(dir), []);
+    assert.equal(
+      silent(() => main(["--json"])),
+      1,
+    );
+  });
+});
+
+test("a bad ignore file is a usage error, not a silent no-op", () => {
+  inDir(
+    { "compose.yml": RISKY, ".homelab-audit.yml": "ignore: HL001\n" },
+    () => {
+      assert.equal(
+        silent(() => main(["--json"])),
+        2,
+      );
+    },
+  );
+  inDir(
+    { "compose.yml": RISKY, ".homelab-audit.yml": "ignore:\n  - HL999\n" },
+    () => {
+      assert.equal(
+        silent(() => main(["--json"])),
+        2,
+      );
+    },
+  );
 });

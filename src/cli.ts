@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parse } from "yaml";
 import { auditCompose, countBySeverity } from "./audit.ts";
 import { parseCompose } from "./load.ts";
 import { renderReport } from "./render.ts";
@@ -13,6 +15,8 @@ const VERSION = "homelab-audit 0.1.0";
 const USAGE = [
   "usage: homelab-audit [compose-file...] [--json] [--fail-on high|medium|low|none] [--no-color]",
   "                     [--ignore HL008,HL009] [--strict]",
+  "",
+  "Rules listed under `ignore:` in ./.homelab-audit.yml are left out as if passed to --ignore.",
   "",
   "Audits docker-compose files for common security and reliability foot-guns.",
   "Defaults to a compose file in the current directory when none is given.",
@@ -74,6 +78,23 @@ export function parseFlags(args: string[]): Flags {
   };
 }
 
+export const IGNORE_FILE = ".homelab-audit.yml";
+
+export function readIgnoreFile(dir: string): string[] {
+  const path = join(dir, IGNORE_FILE);
+  if (!existsSync(path)) return [];
+  const doc: unknown = parse(readFileSync(path, "utf8"));
+  if (doc === null || doc === undefined) return [];
+  const list =
+    typeof doc === "object" && !Array.isArray(doc)
+      ? (doc as Record<string, unknown>).ignore
+      : undefined;
+  if (list === undefined) return [];
+  if (!Array.isArray(list) || list.some((id) => typeof id !== "string"))
+    throw new Error("`ignore:` must be a list of rule ids");
+  return list.map((id: string) => id.trim().toUpperCase()).filter(Boolean);
+}
+
 function discoverDefault(): string[] {
   const found = DEFAULT_FILES.find((f) => existsSync(f));
   return found ? [found] : [];
@@ -89,6 +110,17 @@ export function main(argv: string[]): number {
     console.log(VERSION);
     return 0;
   }
+
+  let fromFile: string[];
+  try {
+    fromFile = readIgnoreFile(process.cwd());
+  } catch (err) {
+    console.error(
+      `cannot read ${IGNORE_FILE}: ${err instanceof Error ? err.message : String(err)}`,
+    );
+    return 2;
+  }
+  flags.ignore = [...new Set([...flags.ignore, ...fromFile])].sort();
 
   const ids = rules.map((r) => r.id);
   const unknown = flags.ignore.filter((id) => !ids.includes(id));

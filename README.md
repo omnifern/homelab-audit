@@ -92,6 +92,17 @@ To leave a rule out everywhere, without touching the file, pass `--ignore` (repe
 use commas). The report says which rules it left out, and an id that isn't a rule is a
 usage error rather than a silent no-op.
 
+For the rules you leave out every time, list them in a `.homelab-audit.yml` next to where
+you run it; they're merged with any `--ignore` you pass:
+
+```yaml
+ignore:
+  - HL008   # restart policies are handled by the host
+  - HL009
+```
+
+An unknown id or an `ignore:` that isn't a list is a usage error, same as on the command line.
+
 ## What it checks
 
 | ID | Severity | Check |
@@ -125,8 +136,6 @@ Kept deliberately small for v0.1. Likely next, roughly in order:
 
 - **Live mode** (`--live`): read actually-running containers via the Docker
   socket and audit real state, not just the declared file.
-- **Ignore file**: a `.homelab-audit.yml` for the rules you `--ignore` every time
-  (inline `# homelab-audit: ignore` comments and `--ignore` already work).
 - **More opt-in rules** (behind `--strict`, like HL010, HL011, HL013, HL014 and HL018): checks
   that would fire on almost every service, so they stay out of the default output.
 - **Container image**: `docker run ghcr.io/…/homelab-audit` so people can run it
