@@ -42,6 +42,8 @@ export interface Service {
   capAdd: string[];
   /** `security_opt:` entries, as written. */
   securityOpt: string[];
+  /** `entrypoint:` then `command:`, split into words (a quoted word stays whole; a `sh -c "…"` script is split too). */
+  args: string[];
   privileged: boolean;
   networkMode?: string;
   /** `pid:` and `ipc:` as written ("host", "service:db", …). */

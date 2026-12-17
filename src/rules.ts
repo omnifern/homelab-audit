@@ -38,6 +38,27 @@ const isLiteralSecret = (value: string | undefined): boolean =>
   !value.includes("${") &&
   !/^\$[A-Za-z]/.test(value);
 
+const SECRET_FLAG =
+  /^--?([\w.-]*(pass(word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)|requirepass|masterauth)$/i;
+
+// A path (`--private-key /run/secrets/key`), a switch (`--use-token true`) or anything the shell or Compose fills in
+// isn't a secret written down.
+const isWrittenSecret = (value: string | undefined): boolean =>
+  value !== undefined &&
+  value !== "" &&
+  !/^(-|\.{0,2}\/|true$|false$)/i.test(value) &&
+  !value.includes("$");
+
+/** The flags whose secret is written out, as `--flag value` or `--flag=value`. */
+function secretFlags(args: string[]): string[] {
+  return args.flatMap((arg, i) => {
+    const eq = arg.indexOf("=");
+    const flag = eq === -1 ? arg : arg.slice(0, eq);
+    const value = eq === -1 ? args[i + 1] : arg.slice(eq + 1);
+    return SECRET_FLAG.test(flag) && isWrittenSecret(value) ? [flag] : [];
+  });
+}
+
 function imageTag(image: string): string | undefined {
   if (image.includes("@")) return "digest";
   const lastSlash = image.lastIndexOf("/");
@@ -228,6 +249,18 @@ export const rules: Rule[] = [
             },
           ]
         : [],
+  },
+  {
+    // Arguments also show up in `docker ps` and in the host's process list, which environment values don't.
+    id: "HL020",
+    check: (s): Finding[] =>
+      secretFlags(s.args).map((flag): Finding => ({
+        rule: "HL020",
+        severity: "high",
+        service: s.name,
+        message: `Hardcoded secret on the command line: ${flag} (anyone who can run \`ps\` on the host can read it)`,
+        fix: "Use the image's config file or `_FILE` option with Docker secrets; a `${VAR}` reference at least keeps it out of this file",
+      })),
   },
   {
     // cgroup: host shows the container the host's whole cgroup tree: every service's limits and usage, and, with

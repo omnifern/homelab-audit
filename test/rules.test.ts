@@ -365,3 +365,47 @@ test("HL019: cgroup: host is flagged, private or unset is not", () => {
     [["app", "medium"]],
   );
 });
+
+test("HL020: a secret written on the command line is flagged, in every way compose takes a command", () => {
+  const yaml = `services:
+  cache:
+    image: redis:7.4
+    command: redis-server --appendonly yes --requirepass hunter2
+  runner:
+    image: runner:1.0
+    entrypoint: ["runner", "--token=abc123"]
+  script:
+    image: app:1.0
+    command: ["sh", "-c", "app --db-password 'correct horse' --port 80"]
+`;
+  const f = auditCompose(parseCompose(yaml)).filter((x) => x.rule === "HL020");
+  assert.deepEqual(
+    f.map((x) => [x.service, x.severity, x.message.match(/--[\w-]+/)?.[0]]),
+    [
+      ["cache", "high", "--requirepass"],
+      ["runner", "high", "--token"],
+      ["script", "high", "--db-password"],
+    ],
+  );
+  assert.ok(f.every((x) => !/hunter2|abc123|horse/.test(x.message + x.fix)));
+});
+
+test("HL020: references, files, switches and a flag with no value aren't secrets", () => {
+  const yaml = `services:
+  app:
+    image: app:1.0
+    command:
+      - app
+      - --password=\${DB_PASSWORD}
+      - --token
+      - $$TOKEN
+      - --private-key=/run/secrets/key
+      - --password-file=/run/secrets/db
+      - --use-token=true
+      - --secret
+      - --verbose
+      - --password
+`;
+  const f = auditCompose(parseCompose(yaml)).filter((x) => x.rule === "HL020");
+  assert.deepEqual(f, []);
+});

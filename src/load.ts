@@ -75,6 +75,7 @@ function normalizeService(name: string, s: Record<string, unknown>): Service {
     volumes: normalizeVolumes(s.volumes),
     capAdd: normalizeStringList(s.cap_add),
     securityOpt: normalizeStringList(s.security_opt),
+    args: [s.entrypoint, s.command].flatMap(normalizeStringList).flatMap(words),
     privileged: s.privileged === true,
     networkMode:
       typeof s.network_mode === "string" ? s.network_mode : undefined,
@@ -111,6 +112,12 @@ function normalizeStringList(v: unknown): string[] {
     return v.filter((e): e is string => typeof e === "string");
   if (typeof v === "string") return [v];
   return [];
+}
+
+function words(line: string): string[] {
+  return (line.match(/(?:"[^"]*"|'[^']*'|[^\s"'])+/g) ?? []).map((w) =>
+    w.replace(/["']/g, ""),
+  );
 }
 
 function toPort(v: unknown): number | undefined {
