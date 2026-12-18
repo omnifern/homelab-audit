@@ -20,8 +20,10 @@ const WILDCARD_IPS = new Set(["", "0.0.0.0", "::", "::0", "0.0.0.0/0"]);
 const SECRET_KEY =
   /(pass(word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|_key)$/i;
 
-const DANGEROUS_CAPS = /^(SYS_ADMIN|NET_ADMIN|ALL|SYS_PTRACE|SYS_MODULE)$/i;
-const HIGH_CAPS = /^(SYS_ADMIN|ALL|SYS_MODULE)$/i;
+// Docker takes a capability with or without its CAP_ prefix: CAP_SYS_ADMIN is SYS_ADMIN.
+const DANGEROUS_CAPS =
+  /^(CAP_)?(SYS_ADMIN|NET_ADMIN|ALL|SYS_PTRACE|SYS_MODULE)$/i;
+const HIGH_CAPS = /^(CAP_)?(SYS_ADMIN|ALL|SYS_MODULE)$/i;
 
 const SENSITIVE_ROOTS = ["/etc", "/root", "/var/run", "/proc", "/sys", "/boot"];
 const BENIGN_MOUNTS = new Set(["/etc/localtime", "/etc/timezone"]);

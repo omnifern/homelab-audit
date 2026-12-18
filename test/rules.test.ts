@@ -216,6 +216,31 @@ test("HL002: mounting /var/run or /run hands over the Docker socket, even read-o
   );
 });
 
+test("HL004: a capability written with Docker's CAP_ prefix is caught too", () => {
+  const yaml = `services:
+  a:
+    image: app:1.0
+    cap_add:
+      - CAP_SYS_ADMIN
+  b:
+    image: app:1.0
+    cap_add: [cap_net_admin]
+  c:
+    image: app:1.0
+    cap_add: [CAP_CHOWN, NET_BIND_SERVICE]
+`;
+  const found = auditCompose(parseCompose(yaml)).filter(
+    (f) => f.rule === "HL004",
+  );
+  assert.deepEqual(
+    found.map((f) => [f.service, f.severity, f.message]),
+    [
+      ["a", "high", "Adds dangerous capability: CAP_SYS_ADMIN"],
+      ["b", "medium", "Adds dangerous capability: cap_net_admin"],
+    ],
+  );
+});
+
 test("HL013 (opt-in): a service with no CPU limit is flagged only with strict", () => {
   const yaml = `services:
   web:
