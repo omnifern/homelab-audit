@@ -118,7 +118,7 @@ An unknown id or an `ignore:` that isn't a list is a usage error, same as on the
 | HL009 | low | Image uses `:latest` or is untagged |
 | HL010 | low | No `healthcheck:` in the compose file (opt-in: `--strict`) |
 | HL011 | low | No memory limit (opt-in: `--strict`) |
-| HL012 | medium | `security_opt` turns off seccomp, AppArmor or SELinux labels (`seccomp:unconfined`, …) |
+| HL012 | medium | `security_opt` turns off seccomp, AppArmor, SELinux labels or the masked `/proc` and `/sys` paths (`seccomp:unconfined`, `systempaths=unconfined`, …) |
 | HL013 | low | No CPU limit (opt-in: `--strict`) |
 | HL014 | low | Built locally (`build:`) and tagged `:latest` or untagged (opt-in: `--strict`) |
 | HL015 | high / med | Shares the host's process namespace (`pid: host`, high) or IPC namespace (`ipc: host`, medium) |

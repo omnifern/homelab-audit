@@ -151,6 +151,25 @@ test("HL012: security_opt that turns off seccomp, AppArmor or SELinux labels", (
   assert.ok(found.every((f) => f.severity === "medium"));
 });
 
+test("HL012: systempaths=unconfined, which unmasks /proc and /sys paths", () => {
+  const yaml = `services:
+  a:
+    image: nginx:1.27
+    security_opt:
+      - systempaths=unconfined
+  b:
+    image: nginx:1.27
+    security_opt: ["systempaths:unconfined"]
+`;
+  const found = auditCompose(parseCompose(yaml)).filter(
+    (f) => f.rule === "HL012",
+  );
+  assert.deepEqual(
+    found.map((f) => f.service),
+    ["a", "b"],
+  );
+});
+
 test("HL002: the Docker socket is caught under /run as well as /var/run", () => {
   const yaml = `services:
   a:

@@ -421,11 +421,13 @@ export const rules: Rule[] = [
           ],
   },
   {
+    // systempaths=unconfined drops the runtime's masks over /proc/kcore, /proc/keys and /sys/firmware, and makes
+    // /proc/sys writable: host kernel memory and settings a container otherwise can't reach.
     id: "HL012",
     check: (s): Finding[] =>
       s.securityOpt
         .filter((o) =>
-          /^(seccomp|apparmor)\s*[:=]\s*unconfined$|^label\s*[:=]\s*disable$/i.test(
+          /^(seccomp|apparmor|systempaths)\s*[:=]\s*unconfined$|^label\s*[:=]\s*disable$/i.test(
             o.trim(),
           ),
         )
