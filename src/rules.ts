@@ -28,6 +28,17 @@ const BENIGN_MOUNTS = new Set(["/etc/localtime", "/etc/timezone"]);
 
 // /var/run is a symlink to /run on current distros, so both paths are the same socket.
 const DOCKER_SOCKETS = new Set(["/var/run/docker.sock", "/run/docker.sock"]);
+// Mounting the directory hands over the socket inside it, `:ro` or not: cAdvisor's documented `/var/run:/var/run:ro`.
+const DOCKER_SOCKET_DIRS = new Set(["/var/run", "/run"]);
+
+const withoutTrailingSlash = (path: string): string =>
+  path.length > 1 ? path.replace(/\/+$/, "") : path;
+
+function dockerSocketMount(source: string): "socket" | "dir" | undefined {
+  const path = withoutTrailingSlash(source);
+  if (DOCKER_SOCKETS.has(path)) return "socket";
+  return DOCKER_SOCKET_DIRS.has(path) ? "dir" : undefined;
+}
 
 const isWildcard = (hostIp: string | undefined): boolean =>
   hostIp === undefined || WILDCARD_IPS.has(hostIp);
@@ -85,15 +96,30 @@ export const rules: Rule[] = [
   {
     id: "HL002",
     check: (s): Finding[] =>
-      s.volumes
-        .filter((v) => v.source !== undefined && DOCKER_SOCKETS.has(v.source))
-        .map((): Finding => ({
-          rule: "HL002",
-          severity: "high",
-          service: s.name,
-          message: "Mounts the Docker socket (equivalent to root on the host)",
-          fix: "Avoid mounting docker.sock; if a tool truly needs it, front it with a least-privilege socket proxy",
-        })),
+      s.volumes.flatMap((v): Finding[] => {
+        const source = v.source;
+        const kind =
+          source === undefined ? undefined : dockerSocketMount(source);
+        if (kind === undefined) return [];
+        return [
+          kind === "socket"
+            ? {
+                rule: "HL002",
+                severity: "high",
+                service: s.name,
+                message:
+                  "Mounts the Docker socket (equivalent to root on the host)",
+                fix: "Avoid mounting docker.sock; if a tool truly needs it, front it with a least-privilege socket proxy",
+              }
+            : {
+                rule: "HL002",
+                severity: "high",
+                service: s.name,
+                message: `Mounts ${source}, which holds the Docker socket (equivalent to root on the host)`,
+                fix: "Mount only the file or subdirectory it needs; if it truly needs the socket, front it with a least-privilege socket proxy",
+              },
+        ];
+      }),
   },
   {
     id: "HL003",
@@ -286,7 +312,7 @@ export const rules: Rule[] = [
       s.volumes.flatMap((v): Finding[] => {
         const source = v.source;
         if (!source || !source.startsWith("/")) return [];
-        if (DOCKER_SOCKETS.has(source)) return [];
+        if (dockerSocketMount(source)) return [];
         if (source === "/")
           return [
             {

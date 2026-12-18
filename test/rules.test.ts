@@ -178,6 +178,44 @@ test("HL002: the Docker socket is caught under /run as well as /var/run", () => 
   );
 });
 
+test("HL002: mounting /var/run or /run hands over the Docker socket, even read-only", () => {
+  const yaml = `services:
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    volumes:
+      - /var/run:/var/run:ro
+  b:
+    image: traefik:3.1
+    volumes:
+      - type: bind
+        source: /run/
+        target: /run
+  c:
+    image: nginx:1.27
+    volumes:
+      - /run/app:/run/app
+      - /var/run/app:/var/run/app
+`;
+  const found = auditCompose(parseCompose(yaml));
+  assert.deepEqual(
+    found.filter((f) => f.rule === "HL002").map((f) => [f.service, f.message]),
+    [
+      [
+        "b",
+        "Mounts /run/, which holds the Docker socket (equivalent to root on the host)",
+      ],
+      [
+        "cadvisor",
+        "Mounts /var/run, which holds the Docker socket (equivalent to root on the host)",
+      ],
+    ],
+  );
+  assert.ok(
+    !found.some((f) => f.rule === "HL007" && f.service !== "c"),
+    "the socket directory is HL002's finding, not a second HL007 one",
+  );
+});
+
 test("HL013 (opt-in): a service with no CPU limit is flagged only with strict", () => {
   const yaml = `services:
   web:
