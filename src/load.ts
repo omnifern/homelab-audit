@@ -157,7 +157,12 @@ function parsePortString(s: string): Port {
   const parts = addr.split(":");
   if (parts.length === 1) return { raw: s, containerPort: toPort(parts[0]) };
   if (parts.length === 2) return { raw: s, containerPort: toPort(parts[1]) };
-  return { raw: s, hostIp: parts[0], containerPort: toPort(parts[2]) };
+  // An unbracketed IPv6 host_ip ("::1:6000:6000") holds colons of its own: the last two fields are the ports.
+  return {
+    raw: s,
+    hostIp: parts.slice(0, -2).join(":"),
+    containerPort: toPort(parts[parts.length - 1]),
+  };
 }
 
 function normalizeEnv(v: unknown): EnvVar[] {

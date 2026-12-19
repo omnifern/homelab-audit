@@ -25,6 +25,23 @@ services:
   assert.equal(ports[4].containerPort, 100);
 });
 
+test("reads an IPv6 host_ip written without brackets", () => {
+  const ports = parseCompose(`
+services:
+  a:
+    ports:
+      - "::1:6000:6000"
+      - ":::5432:5432"
+      - "[::1]:6001:6001"
+`).services[0].ports;
+  assert.equal(ports[0].hostIp, "::1");
+  assert.equal(ports[0].containerPort, 6000);
+  assert.equal(ports[1].hostIp, "::");
+  assert.equal(ports[1].containerPort, 5432);
+  assert.equal(ports[2].hostIp, "::1");
+  assert.equal(ports[2].containerPort, 6001);
+});
+
 test("normalizes environment as both map and list", () => {
   const map = parseCompose(`
 services:
