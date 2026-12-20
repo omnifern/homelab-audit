@@ -489,6 +489,25 @@ export const rules: Rule[] = [
           ],
   },
   {
+    // A writable root filesystem lets anything that gets code execution drop tools or rewrite the app in place,
+    // and survive a restart. Most images write somewhere (/tmp, a cache), so it fires on most services: opt-in.
+    id: "HL021",
+    optIn: true,
+    check: (s): Finding[] =>
+      s.readOnlyRootfs
+        ? []
+        : [
+            {
+              rule: "HL021",
+              severity: "low",
+              service: s.name,
+              message:
+                "Root filesystem is writable (no `read_only: true`): an intruder can change the app in place",
+              fix: "Add `read_only: true` and give the paths it writes a `tmpfs:` (e.g. `/tmp`) or a volume",
+            },
+          ],
+  },
+  {
     id: "HL014",
     optIn: true,
     check: (s): Finding[] => {

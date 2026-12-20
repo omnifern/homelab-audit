@@ -427,6 +427,28 @@ test("HL018 (opt-in): a service without no-new-privileges is flagged only with s
   assert.ok(strict.every((f) => f.severity === "low"));
 });
 
+test("HL021 (opt-in): a writable root filesystem is flagged only with strict", () => {
+  const yaml = `services:
+  plain:
+    image: app:1.0
+  ro:
+    image: app:1.0
+    read_only: true
+    tmpfs: [/tmp]
+  rw:
+    image: app:1.0
+    read_only: false
+`;
+  const file = parseCompose(yaml);
+  assert.ok(auditCompose(file).every((f) => f.rule !== "HL021"));
+  const strict = auditCompose(file, { strict: true }).filter(
+    (f) => f.rule === "HL021",
+  );
+  assert.deepEqual(strict.map((f) => f.service).sort(), ["plain", "rw"]);
+  assert.ok(strict.every((f) => f.severity === "low"));
+  assert.ok(strict.every((f) => /tmpfs/.test(f.fix)));
+});
+
 test("HL019: cgroup: host is flagged, private or unset is not", () => {
   const yaml = `services:
   app:

@@ -78,6 +78,7 @@ function normalizeService(name: string, s: Record<string, unknown>): Service {
     args: [s.entrypoint, s.command].flatMap(normalizeStringList).flatMap(words),
     healthcheckArgs: healthcheckWords(s.healthcheck),
     privileged: s.privileged === true,
+    readOnlyRootfs: s.read_only === true,
     networkMode:
       typeof s.network_mode === "string" ? s.network_mode : undefined,
     pidMode: typeof s.pid === "string" ? s.pid : undefined,

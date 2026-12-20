@@ -47,6 +47,8 @@ export interface Service {
   /** A `healthcheck:`'s `test`, split into words like `args`, without its leading `CMD` or `CMD-SHELL`. */
   healthcheckArgs: string[];
   privileged: boolean;
+  /** `read_only: true`: the container's root filesystem can't be written. */
+  readOnlyRootfs: boolean;
   networkMode?: string;
   /** `pid:` and `ipc:` as written ("host", "service:db", …). */
   pidMode?: string;

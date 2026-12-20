@@ -127,6 +127,7 @@ An unknown id or an `ignore:` that isn't a list is a usage error, same as on the
 | HL018 | low | Processes can gain privileges through setuid binaries: no `no-new-privileges:true` (opt-in: `--strict`) |
 | HL019 | medium | Shares the host's cgroup namespace (`cgroup: host`) |
 | HL020 | high | Hardcoded secret in `command:`, `entrypoint:` or a `healthcheck:` test (`redis-server --requirepass hunter2`, `--token=…`) |
+| HL021 | low | Root filesystem is writable: no `read_only: true` (opt-in: `--strict`) |
 
 Findings are advice, not gospel. A reverse proxy is supposed to publish 80/443
 to the world; `homelab-audit` still lists it so you can confirm it is intentional.
@@ -137,7 +138,7 @@ Kept deliberately small for v0.1. Likely next, roughly in order:
 
 - **Live mode** (`--live`): read actually-running containers via the Docker
   socket and audit real state, not just the declared file.
-- **More opt-in rules** (behind `--strict`, like HL010, HL011, HL013, HL014 and HL018): checks
+- **More opt-in rules** (behind `--strict`, like HL010, HL011, HL013, HL014, HL018 and HL021): checks
   that would fire on almost every service, so they stay out of the default output.
 - **Container image**: `docker run ghcr.io/…/homelab-audit` so people can run it
   with Docker alone, no Node required.
