@@ -540,3 +540,61 @@ test("HL020: references, files, switches and a flag with no value aren't secrets
   const f = auditCompose(parseCompose(yaml)).filter((x) => x.rule === "HL020");
   assert.deepEqual(f, []);
 });
+
+test("HL003: a password written inside a connection URL is flagged, whatever the variable is called", () => {
+  const yaml = `services:
+  app:
+    image: app:1.0
+    environment:
+      DATABASE_URL: postgres://app:hunter2@db:5432/app
+      CACHE: redis://:abc123@cache:6379/0
+  worker:
+    image: worker:1.0
+    environment:
+      - BROKER=amqp://guest:guest@queue//
+  ok:
+    image: app:1.0
+    environment:
+      DATABASE_URL: postgres://app:\${DB_PASSWORD}@db/app
+      QUEUE_URL: amqp://app:$QUEUE_PASSWORD@queue/
+      REGISTRY: https://app@registry.example.com/v2
+      WITH_PORT: http://web:8080/path@v2
+      PLAIN: https://example.com/a:b@c
+`;
+  const f = auditCompose(parseCompose(yaml)).filter((x) => x.rule === "HL003");
+  assert.deepEqual(
+    f.map((x) => [x.service, x.severity, x.message]),
+    [
+      [
+        "app",
+        "high",
+        "Hardcoded secret in environment: DATABASE_URL (a password inside the URL)",
+      ],
+      [
+        "app",
+        "high",
+        "Hardcoded secret in environment: CACHE (a password inside the URL)",
+      ],
+      [
+        "worker",
+        "high",
+        "Hardcoded secret in environment: BROKER (a password inside the URL)",
+      ],
+    ],
+  );
+  assert.ok(f.every((x) => !/hunter2|abc123|guest/.test(x.message + x.fix)));
+});
+
+test("HL003: a URL in a variable already named as a secret is one finding, not two", () => {
+  const yaml = `services:
+  app:
+    image: app:1.0
+    environment:
+      DB_PASSWORD: postgres://app:hunter2@db/app
+`;
+  const f = auditCompose(parseCompose(yaml)).filter((x) => x.rule === "HL003");
+  assert.deepEqual(
+    f.map((x) => x.message),
+    ["Hardcoded secret in environment: DB_PASSWORD"],
+  );
+});

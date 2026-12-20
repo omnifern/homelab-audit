@@ -51,6 +51,13 @@ const isLiteralSecret = (value: string | undefined): boolean =>
   !value.includes("${") &&
   !/^\$[A-Za-z]/.test(value);
 
+// A connection string carries its password inline whatever the variable is called:
+// DATABASE_URL=postgres://app:hunter2@db/app, REDIS_URL=redis://:hunter2@cache:6379.
+const URL_PASSWORD = /^[a-z][a-z0-9+.-]*:\/\/[^\s:@/]*:([^\s@/]+)@/i;
+
+const hasUrlPassword = (value: string | undefined): boolean =>
+  isLiteralSecret(value?.trim().match(URL_PASSWORD)?.[1]);
+
 const SECRET_FLAG =
   /^--?([\w.-]*(pass(word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)|requirepass|masterauth)$/i;
 
@@ -126,20 +133,33 @@ export const rules: Rule[] = [
   {
     id: "HL003",
     check: (s): Finding[] =>
-      s.env
-        .filter(
-          (e) =>
-            SECRET_KEY.test(e.key) &&
-            !/public/i.test(e.key) &&
-            isLiteralSecret(e.value),
-        )
-        .map((e): Finding => ({
-          rule: "HL003",
-          severity: "high",
-          service: s.name,
-          message: `Hardcoded secret in environment: ${e.key}`,
-          fix: "Move it to a git-ignored `.env` file, Docker secrets, or a `${VAR}` reference from the host env",
-        })),
+      s.env.flatMap((e): Finding[] => {
+        const named =
+          SECRET_KEY.test(e.key) &&
+          !/public/i.test(e.key) &&
+          isLiteralSecret(e.value);
+        if (named)
+          return [
+            {
+              rule: "HL003",
+              severity: "high",
+              service: s.name,
+              message: `Hardcoded secret in environment: ${e.key}`,
+              fix: "Move it to a git-ignored `.env` file, Docker secrets, or a `${VAR}` reference from the host env",
+            },
+          ];
+        if (hasUrlPassword(e.value))
+          return [
+            {
+              rule: "HL003",
+              severity: "high",
+              service: s.name,
+              message: `Hardcoded secret in environment: ${e.key} (a password inside the URL)`,
+              fix: "Put a `${VAR}` reference where the password is (`postgres://app:${DB_PASSWORD}@db/app`) and set it in a git-ignored `.env` file",
+            },
+          ];
+        return [];
+      }),
   },
   {
     id: "HL004",

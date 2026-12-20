@@ -109,7 +109,7 @@ An unknown id or an `ignore:` that isn't a list is a usage error, same as on the
 |----|----------|-------|
 | HL001 | high | Container runs `privileged: true` |
 | HL002 | high | Mounts the Docker socket (`/var/run/docker.sock` or `/run/docker.sock`), or the `/var/run` or `/run` directory that holds it |
-| HL003 | high | Hardcoded secret in `environment:` (password/token/key with a literal value) |
+| HL003 | high | Hardcoded secret in `environment:` (password/token/key with a literal value, or a password inside a URL like `postgres://app:pw@db/app`) |
 | HL004 | high / med | Dangerous `cap_add` (`SYS_ADMIN`, `ALL`, `SYS_MODULE` = high; others medium), with or without the `CAP_` prefix |
 | HL005 | high / med | Port published to all interfaces (`0.0.0.0`); a known datastore port = high |
 | HL006 | medium | `network_mode: host` |
