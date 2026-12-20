@@ -76,6 +76,7 @@ function normalizeService(name: string, s: Record<string, unknown>): Service {
     capAdd: normalizeStringList(s.cap_add),
     securityOpt: normalizeStringList(s.security_opt),
     args: [s.entrypoint, s.command].flatMap(normalizeStringList).flatMap(words),
+    healthcheckArgs: healthcheckWords(s.healthcheck),
     privileged: s.privileged === true,
     networkMode:
       typeof s.network_mode === "string" ? s.network_mode : undefined,
@@ -212,6 +213,15 @@ function parseVolumeString(s: string): Volume {
     target: parts[1],
     readOnly: /(^|,)ro(,|$)/.test(mode),
   };
+}
+
+function healthcheckWords(h: unknown): string[] {
+  if (!isObject(h)) return [];
+  const test = normalizeStringList(h.test);
+  const form = String(test[0] ?? "").toUpperCase();
+  return (
+    form === "CMD" || form === "CMD-SHELL" ? test.slice(1) : test
+  ).flatMap(words);
 }
 
 function runsHealthcheck(h: unknown): boolean {

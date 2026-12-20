@@ -44,6 +44,8 @@ export interface Service {
   securityOpt: string[];
   /** `entrypoint:` then `command:`, split into words (a quoted word stays whole; a `sh -c "…"` script is split too). */
   args: string[];
+  /** A `healthcheck:`'s `test`, split into words like `args`, without its leading `CMD` or `CMD-SHELL`. */
+  healthcheckArgs: string[];
   privileged: boolean;
   networkMode?: string;
   /** `pid:` and `ipc:` as written ("host", "service:db", …). */

@@ -472,6 +472,33 @@ test("HL020: a secret written on the command line is flagged, in every way compo
   assert.ok(f.every((x) => !/hunter2|abc123|horse/.test(x.message + x.fix)));
 });
 
+test("HL020: a secret in a healthcheck's test is flagged too, in both forms compose takes", () => {
+  const yaml = `services:
+  db:
+    image: mariadb:11.4
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "--password=hunter2"]
+  api:
+    image: api:1.0
+    healthcheck:
+      test: curl -fsS http://localhost/health --header x --token abc123
+  ok:
+    image: app:1.0
+    healthcheck:
+      test: ["CMD-SHELL", "app check --password \${DB_PASSWORD}"]
+`;
+  const f = auditCompose(parseCompose(yaml)).filter((x) => x.rule === "HL020");
+  assert.deepEqual(
+    f.map((x) => [x.service, x.severity, x.message.match(/--[\w-]+/)?.[0]]),
+    [
+      ["api", "high", "--token"],
+      ["db", "high", "--password"],
+    ],
+  );
+  assert.ok(f.every((x) => /healthcheck/.test(x.message)));
+  assert.ok(f.every((x) => !/hunter2|abc123/.test(x.message + x.fix)));
+});
+
 test("HL020: references, files, switches and a flag with no value aren't secrets", () => {
   const yaml = `services:
   app:

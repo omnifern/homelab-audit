@@ -126,7 +126,7 @@ An unknown id or an `ignore:` that isn't a list is a usage error, same as on the
 | HL017 | medium | Opts out of the daemon's user-namespace remapping (`userns_mode: host`) |
 | HL018 | low | Processes can gain privileges through setuid binaries: no `no-new-privileges:true` (opt-in: `--strict`) |
 | HL019 | medium | Shares the host's cgroup namespace (`cgroup: host`) |
-| HL020 | high | Hardcoded secret in `command:` or `entrypoint:` (`redis-server --requirepass hunter2`, `--token=…`) |
+| HL020 | high | Hardcoded secret in `command:`, `entrypoint:` or a `healthcheck:` test (`redis-server --requirepass hunter2`, `--token=…`) |
 
 Findings are advice, not gospel. A reverse proxy is supposed to publish 80/443
 to the world; `homelab-audit` still lists it so you can confirm it is intentional.

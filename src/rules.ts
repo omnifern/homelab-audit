@@ -281,12 +281,22 @@ export const rules: Rule[] = [
   {
     // Arguments also show up in `docker ps` and in the host's process list, which environment values don't.
     id: "HL020",
+    // A healthcheck's test runs the same way, every interval, and `docker inspect` prints it.
     check: (s): Finding[] =>
-      secretFlags(s.args).map((flag): Finding => ({
+      [
+        ...secretFlags(s.args).map((flag) => ({
+          flag,
+          where: "on the command line",
+        })),
+        ...secretFlags(s.healthcheckArgs).map((flag) => ({
+          flag,
+          where: "in its healthcheck",
+        })),
+      ].map(({ flag, where }): Finding => ({
         rule: "HL020",
         severity: "high",
         service: s.name,
-        message: `Hardcoded secret on the command line: ${flag} (anyone who can run \`ps\` on the host can read it)`,
+        message: `Hardcoded secret ${where}: ${flag} (anyone who can run \`ps\` on the host can read it)`,
         fix: "Use the image's config file or `_FILE` option with Docker secrets; a `${VAR}` reference at least keeps it out of this file",
       })),
   },
