@@ -652,3 +652,39 @@ test("HL003: Tailscale's auth key, a passphrase and Rails' SECRET_KEY_BASE are s
     ],
   );
 });
+
+test("HL002: the rootful Podman and the containerd sockets are root on the host too", () => {
+  const yaml = `services:
+  a:
+    image: quay.io/podman/stable:v5.3
+    volumes:
+      - /run/podman/podman.sock:/run/podman/podman.sock
+  b:
+    image: ghcr.io/example/agent:1.0
+    volumes:
+      - /var/run/containerd/containerd.sock:/run/containerd/containerd.sock
+  c:
+    image: ghcr.io/example/agent:1.0
+    volumes:
+      - type: bind
+        source: /run/containerd/
+        target: /run/containerd
+  d:
+    image: nginx:1.27
+    volumes:
+      - /run/user/1000/podman/podman.sock:/var/run/docker.sock
+      - /run/containerd-config:/etc/app
+`;
+  const found = auditCompose(parseCompose(yaml));
+  assert.deepEqual(
+    found.filter((f) => f.rule === "HL002").map((f) => [f.service, f.message]),
+    [
+      ["a", "Mounts the Podman socket (equivalent to root on the host)"],
+      ["b", "Mounts the containerd socket (equivalent to root on the host)"],
+      [
+        "c",
+        "Mounts /run/containerd/, which holds the containerd socket (equivalent to root on the host)",
+      ],
+    ],
+  );
+});

@@ -29,18 +29,42 @@ const HIGH_CAPS = /^(CAP_)?(SYS_ADMIN|ALL|SYS_MODULE)$/i;
 const SENSITIVE_ROOTS = ["/etc", "/root", "/var/run", "/proc", "/sys", "/boot"];
 const BENIGN_MOUNTS = new Set(["/etc/localtime", "/etc/timezone"]);
 
-// /var/run is a symlink to /run on current distros, so both paths are the same socket.
-const DOCKER_SOCKETS = new Set(["/var/run/docker.sock", "/run/docker.sock"]);
-// Mounting the directory hands over the socket inside it, `:ro` or not: cAdvisor's documented `/var/run:/var/run:ro`.
-const DOCKER_SOCKET_DIRS = new Set(["/var/run", "/run"]);
+// A container runtime's API socket, and the directory that holds it. Each is root on the host: whoever can talk to
+// it can start a privileged container. The rootful Podman socket and containerd's are the same hand-over as
+// Docker's; a rootless Podman socket (/run/user/<uid>/podman) carries only that user's rights, so it isn't here.
+// /var/run is a symlink to /run on current distros, so both spellings are the same socket.
+const RUNTIME_SOCKETS: ReadonlyArray<{
+  runtime: string;
+  socket: string;
+  dir: string;
+}> = [
+  { runtime: "Docker", socket: "/run/docker.sock", dir: "/run" },
+  { runtime: "Podman", socket: "/run/podman/podman.sock", dir: "/run/podman" },
+  {
+    runtime: "containerd",
+    socket: "/run/containerd/containerd.sock",
+    dir: "/run/containerd",
+  },
+];
 
 const withoutTrailingSlash = (path: string): string =>
   path.length > 1 ? path.replace(/\/+$/, "") : path;
 
-function dockerSocketMount(source: string): "socket" | "dir" | undefined {
-  const path = withoutTrailingSlash(source);
-  if (DOCKER_SOCKETS.has(path)) return "socket";
-  return DOCKER_SOCKET_DIRS.has(path) ? "dir" : undefined;
+const underRun = (path: string): string =>
+  path === "/var/run" || path.startsWith("/var/run/")
+    ? path.slice("/var".length)
+    : path;
+
+// Mounting the directory hands over the socket inside it, `:ro` or not: cAdvisor's documented `/var/run:/var/run:ro`.
+function runtimeSocketMount(
+  source: string,
+): { kind: "socket" | "dir"; runtime: string } | undefined {
+  const path = underRun(withoutTrailingSlash(source));
+  for (const r of RUNTIME_SOCKETS) {
+    if (path === r.socket) return { kind: "socket", runtime: r.runtime };
+    if (path === r.dir) return { kind: "dir", runtime: r.runtime };
+  }
+  return undefined;
 }
 
 const isWildcard = (hostIp: string | undefined): boolean =>
@@ -108,24 +132,23 @@ export const rules: Rule[] = [
     check: (s): Finding[] =>
       s.volumes.flatMap((v): Finding[] => {
         const source = v.source;
-        const kind =
-          source === undefined ? undefined : dockerSocketMount(source);
-        if (kind === undefined) return [];
+        const mount =
+          source === undefined ? undefined : runtimeSocketMount(source);
+        if (mount === undefined) return [];
         return [
-          kind === "socket"
+          mount.kind === "socket"
             ? {
                 rule: "HL002",
                 severity: "high",
                 service: s.name,
-                message:
-                  "Mounts the Docker socket (equivalent to root on the host)",
-                fix: "Avoid mounting docker.sock; if a tool truly needs it, front it with a least-privilege socket proxy",
+                message: `Mounts the ${mount.runtime} socket (equivalent to root on the host)`,
+                fix: `Avoid mounting the ${mount.runtime} socket; if a tool truly needs it, front it with a least-privilege socket proxy`,
               }
             : {
                 rule: "HL002",
                 severity: "high",
                 service: s.name,
-                message: `Mounts ${source}, which holds the Docker socket (equivalent to root on the host)`,
+                message: `Mounts ${source}, which holds the ${mount.runtime} socket (equivalent to root on the host)`,
                 fix: "Mount only the file or subdirectory it needs; if it truly needs the socket, front it with a least-privilege socket proxy",
               },
         ];
@@ -363,7 +386,7 @@ export const rules: Rule[] = [
       s.volumes.flatMap((v): Finding[] => {
         const source = v.source;
         if (!source || !source.startsWith("/")) return [];
-        if (dockerSocketMount(source)) return [];
+        if (runtimeSocketMount(source)) return [];
         if (source === "/")
           return [
             {

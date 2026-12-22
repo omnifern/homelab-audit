@@ -108,7 +108,7 @@ An unknown id or an `ignore:` that isn't a list is a usage error, same as on the
 | ID | Severity | Check |
 |----|----------|-------|
 | HL001 | high | Container runs `privileged: true` |
-| HL002 | high | Mounts the Docker socket (`/var/run/docker.sock` or `/run/docker.sock`), or the `/var/run` or `/run` directory that holds it |
+| HL002 | high | Mounts a container runtime's socket: Docker's (`/var/run/docker.sock` or `/run/docker.sock`), rootful Podman's (`/run/podman/podman.sock`) or containerd's (`/run/containerd/containerd.sock`), or the directory that holds it (`/run`, `/run/podman`, `/run/containerd`, under `/var/run` too). A rootless Podman socket is the user's own and isn't flagged |
 | HL003 | high | Hardcoded secret in `environment:` (password/passphrase/token/key with a literal value, or a password inside a URL like `postgres://app:pw@db/app`) |
 | HL004 | high / med | Dangerous `cap_add` (`SYS_ADMIN`, `ALL`, `SYS_MODULE` = high; others medium), with or without the `CAP_` prefix |
 | HL005 | high / med | Port published to all interfaces (`0.0.0.0`); a known datastore port = high |
