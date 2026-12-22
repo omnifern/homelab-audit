@@ -17,8 +17,9 @@ const SENSITIVE_PORTS = new Map<number, string>([
 
 const WILDCARD_IPS = new Set(["", "0.0.0.0", "::", "::0", "0.0.0.0/0"]);
 
+// TS_AUTHKEY is Tailscale's, *_PASSPHRASE unlocks an encrypted repo (BORG_PASSPHRASE), SECRET_KEY_BASE signs Rails sessions.
 const SECRET_KEY =
-  /(pass(word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|_key)$/i;
+  /(pass(word|wd|phrase)?|secret|token|authkey|api[_-]?key|access[_-]?key|private[_-]?key|_key|secret_key_base)$/i;
 
 // Docker takes a capability with or without its CAP_ prefix: CAP_SYS_ADMIN is SYS_ADMIN.
 const DANGEROUS_CAPS =

@@ -619,3 +619,36 @@ test("HL003: a URL in a variable already named as a secret is one finding, not t
     ["Hardcoded secret in environment: DB_PASSWORD"],
   );
 });
+
+test("HL003: Tailscale's auth key, a passphrase and Rails' SECRET_KEY_BASE are secrets too", () => {
+  const yaml = `services:
+  tailscale:
+    image: tailscale/tailscale:v1.90.6
+    environment:
+      - TS_AUTHKEY=example-auth-key-not-real
+  borgmatic:
+    image: ghcr.io/borgmatic-collective/borgmatic:2.0.7
+    environment:
+      BORG_PASSPHRASE: correct-horse-battery
+  mastodon:
+    image: ghcr.io/mastodon/mastodon:v4.4.3
+    environment:
+      SECRET_KEY_BASE: 0f8e2c9b7a6d5e4f3a2b1c0d
+  ok:
+    image: app:1.0
+    environment:
+      TS_AUTHKEY: \${TS_AUTHKEY}
+      BORG_PASSPHRASE_FD: "3"
+      BORG_PASSCOMMAND: cat /run/secrets/borg
+      SECRET_KEY_BASE: \${SECRET_KEY_BASE}
+`;
+  const f = auditCompose(parseCompose(yaml)).filter((x) => x.rule === "HL003");
+  assert.deepEqual(
+    f.map((x) => [x.service, x.message]),
+    [
+      ["borgmatic", "Hardcoded secret in environment: BORG_PASSPHRASE"],
+      ["mastodon", "Hardcoded secret in environment: SECRET_KEY_BASE"],
+      ["tailscale", "Hardcoded secret in environment: TS_AUTHKEY"],
+    ],
+  );
+});
