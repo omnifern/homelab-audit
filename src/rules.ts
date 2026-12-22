@@ -339,6 +339,24 @@ export const rules: Rule[] = [
         : [],
   },
   {
+    // With CAP_SYS_ADMIN (HL004) the container can rename the host itself, which breaks
+    // whatever on the LAN or in monitoring knows the machine by that name.
+    id: "HL022",
+    check: (s): Finding[] =>
+      s.utsMode === "host"
+        ? [
+            {
+              rule: "HL022",
+              severity: "low",
+              service: s.name,
+              message:
+                "Shares the host's hostname namespace (`uts: host`): it sees, and with CAP_SYS_ADMIN can change, the host's name",
+              fix: "Remove `uts: host`; set `hostname:` if the service only needs a fixed name of its own",
+            },
+          ]
+        : [],
+  },
+  {
     id: "HL007",
     check: (s): Finding[] =>
       s.volumes.flatMap((v): Finding[] => {

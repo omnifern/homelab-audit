@@ -470,6 +470,27 @@ test("HL019: cgroup: host is flagged, private or unset is not", () => {
   );
 });
 
+test("HL022: uts: host is flagged, a hostname of its own or unset is not", () => {
+  const yaml = `services:
+  app:
+    image: app:1.0
+    restart: unless-stopped
+    uts: host
+  named:
+    image: app:1.0
+    restart: unless-stopped
+    hostname: named
+  other:
+    image: app:1.0
+    restart: unless-stopped
+`;
+  const f = auditCompose(parseCompose(yaml)).filter((x) => x.rule === "HL022");
+  assert.deepEqual(
+    f.map((x) => [x.service, x.severity]),
+    [["app", "low"]],
+  );
+});
+
 test("HL020: a secret written on the command line is flagged, in every way compose takes a command", () => {
   const yaml = `services:
   cache:

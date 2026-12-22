@@ -86,6 +86,7 @@ function normalizeService(name: string, s: Record<string, unknown>): Service {
     devices: normalizeDevices(s.devices),
     usernsMode: typeof s.userns_mode === "string" ? s.userns_mode : undefined,
     cgroupMode: typeof s.cgroup === "string" ? s.cgroup : undefined,
+    utsMode: typeof s.uts === "string" ? s.uts : undefined,
     restart,
     hasRestartPolicy,
     hasHealthcheck: runsHealthcheck(s.healthcheck),

@@ -59,6 +59,8 @@ export interface Service {
   usernsMode?: string;
   /** `cgroup:` as written ("host" shares the host's cgroup namespace; "private" is the default on cgroup v2). */
   cgroupMode?: string;
+  /** `uts:` as written ("host" shares the host's hostname namespace). */
+  utsMode?: string;
   restart?: string;
   hasRestartPolicy: boolean;
   /** A `healthcheck:` that runs (not `disable: true`, not `test: ["NONE"]`). The image may still define one. */

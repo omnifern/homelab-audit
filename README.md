@@ -128,6 +128,7 @@ An unknown id or an `ignore:` that isn't a list is a usage error, same as on the
 | HL019 | medium | Shares the host's cgroup namespace (`cgroup: host`) |
 | HL020 | high | Hardcoded secret in `command:`, `entrypoint:` or a `healthcheck:` test (`redis-server --requirepass hunter2`, `--token=…`) |
 | HL021 | low | Root filesystem is writable: no `read_only: true` (opt-in: `--strict`) |
+| HL022 | low | Shares the host's hostname namespace (`uts: host`) |
 
 Findings are advice, not gospel. A reverse proxy is supposed to publish 80/443
 to the world; `homelab-audit` still lists it so you can confirm it is intentional.
