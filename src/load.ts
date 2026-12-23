@@ -7,7 +7,8 @@ export function loadCompose(path: string): ComposeFile {
 }
 
 export function parseCompose(text: string, path = "compose"): ComposeFile {
-  const document = parseDocument(text);
+  // Compose files share settings through `<<: *anchor`, a YAML 1.1 merge key the yaml package leaves off by default.
+  const document = parseDocument(text, { merge: true });
   const doc = document.toJS() as unknown;
   const services: Service[] = [];
   const raw = isObject(doc) ? doc.services : undefined;

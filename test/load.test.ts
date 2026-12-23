@@ -113,3 +113,27 @@ services:
 `).services[0];
   assert.equal(service.hasRestartPolicy, false);
 });
+
+test("reads settings a service takes from an anchor with a << merge key", () => {
+  const [db, cache] = parseCompose(`
+x-defaults: &defaults
+  privileged: true
+  restart: unless-stopped
+x-ports: &ports
+  ports:
+    - "5432:5432"
+services:
+  db:
+    <<: [*defaults, *ports]
+    image: postgres:16
+  cache:
+    <<: *defaults
+    privileged: false
+`).services;
+  assert.equal(db.privileged, true);
+  assert.equal(db.restart, "unless-stopped");
+  assert.equal(db.ports[0].containerPort, 5432);
+  assert.equal(db.image, "postgres:16");
+  assert.equal(cache.privileged, false);
+  assert.equal(cache.hasRestartPolicy, true);
+});
