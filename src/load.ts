@@ -158,7 +158,8 @@ function parsePortString(s: string): Port {
       containerPort: toPort(tail[tail.length - 1]),
     };
   }
-  const parts = addr.split(":");
+  // A colon inside `${VAR:-default}` is Compose's, not a separator: "${DB_PORT:-5432}:5432" is two fields.
+  const parts = addr.split(/:(?![^{]*\})/);
   if (parts.length === 1) return { raw: s, containerPort: toPort(parts[0]) };
   if (parts.length === 2) return { raw: s, containerPort: toPort(parts[1]) };
   // An unbracketed IPv6 host_ip ("::1:6000:6000") holds colons of its own: the last two fields are the ports.

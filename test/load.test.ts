@@ -42,6 +42,23 @@ services:
   assert.equal(ports[2].containerPort, 6001);
 });
 
+test("reads a port whose parts Compose fills in from variables", () => {
+  const ports = parseCompose(`
+services:
+  a:
+    ports:
+      - "\${DB_PORT:-5432}:5432"
+      - "127.0.0.1:\${PORT:-8080}:80"
+      - "\${BIND_IP:-127.0.0.1}:\${PORT:-8081}:81"
+`).services[0].ports;
+  assert.equal(ports[0].hostIp, undefined);
+  assert.equal(ports[0].containerPort, 5432);
+  assert.equal(ports[1].hostIp, "127.0.0.1");
+  assert.equal(ports[1].containerPort, 80);
+  assert.equal(ports[2].hostIp, "${BIND_IP:-127.0.0.1}");
+  assert.equal(ports[2].containerPort, 81);
+});
+
 test("normalizes environment as both map and list", () => {
   const map = parseCompose(`
 services:
