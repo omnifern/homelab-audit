@@ -64,9 +64,12 @@ function isObject(v: unknown): v is Record<string, unknown> {
 function normalizeService(name: string, s: Record<string, unknown>): Service {
   const deploy = isObject(s.deploy) ? s.deploy : {};
   const restart = typeof s.restart === "string" ? s.restart : undefined;
+  // A deploy restart_policy, when set, replaces `restart:`; its `condition: none` never restarts.
+  const policy = deploy.restart_policy;
   const hasRestartPolicy =
-    (restart !== undefined && restart !== "no") ||
-    deploy.restart_policy !== undefined;
+    policy !== undefined && policy !== null
+      ? !(isObject(policy) && ["none", "no"].includes(String(policy.condition)))
+      : restart !== undefined && restart !== "no";
   return {
     name,
     image: typeof s.image === "string" ? s.image : undefined,

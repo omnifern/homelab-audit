@@ -426,7 +426,7 @@ export const rules: Rule[] = [
               service: s.name,
               message:
                 "No restart policy (won't come back after a crash or host reboot)",
-              fix: "Add `restart: unless-stopped`",
+              fix: "Add `restart: unless-stopped`; a `deploy.restart_policy` overrides it, so give that `condition: any` instead",
             },
           ],
   },

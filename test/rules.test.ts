@@ -688,3 +688,25 @@ test("HL002: the rootful Podman and the containerd sockets are root on the host 
     ],
   );
 });
+
+test("HL008: a deploy restart_policy with condition: none is no restart policy, even beside restart:", () => {
+  const yaml = `services:
+  a:
+    image: app:1.0
+    restart: unless-stopped
+    deploy:
+      restart_policy:
+        condition: none
+  b:
+    image: app:1.0
+    deploy:
+      restart_policy:
+        condition: on-failure
+`;
+  const f = auditCompose(parseCompose(yaml)).filter((x) => x.rule === "HL008");
+  assert.deepEqual(
+    f.map((x) => x.service),
+    ["a"],
+  );
+  assert.match(f[0].fix, /condition: any/);
+});

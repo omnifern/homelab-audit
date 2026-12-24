@@ -122,6 +122,29 @@ services:
   assert.equal(service.hasRestartPolicy, true);
 });
 
+test("a deploy restart_policy decides over restart:, and condition: none never restarts", () => {
+  const [none, overridden, any] = parseCompose(`
+services:
+  a:
+    deploy:
+      restart_policy:
+        condition: none
+  b:
+    restart: unless-stopped
+    deploy:
+      restart_policy:
+        condition: none
+  c:
+    restart: "no"
+    deploy:
+      restart_policy:
+        condition: any
+`).services;
+  assert.equal(none.hasRestartPolicy, false);
+  assert.equal(overridden.hasRestartPolicy, false);
+  assert.equal(any.hasRestartPolicy, true);
+});
+
 test("treats restart: no as having no policy", () => {
   const service = parseCompose(`
 services:
