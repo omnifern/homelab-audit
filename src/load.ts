@@ -200,7 +200,10 @@ function normalizeVolumes(v: unknown): Volume[] {
     if (isObject(entry)) {
       return {
         raw: JSON.stringify(entry),
-        source: typeof entry.source === "string" ? entry.source : undefined,
+        source:
+          typeof entry.source === "string"
+            ? withDefaults(entry.source)
+            : undefined,
         target: typeof entry.target === "string" ? entry.target : undefined,
         readOnly: entry.read_only === true,
       };
@@ -211,16 +214,21 @@ function normalizeVolumes(v: unknown): Volume[] {
 
 function parseVolumeString(s: string): Volume {
   // Splitting on ":" assumes Linux paths; a Windows drive-letter source would mis-split.
-  const parts = s.split(":");
+  // A colon inside `${VAR:-default}` is Compose's, not a separator.
+  const parts = s.split(/:(?![^{]*\})/);
   if (parts.length === 1) return { raw: s, target: parts[0], readOnly: false };
   const mode = parts.length >= 3 ? parts[2] : "";
   return {
     raw: s,
-    source: parts[0],
+    source: withDefaults(parts[0]),
     target: parts[1],
     readOnly: /(^|,)ro(,|$)/.test(mode),
   };
 }
+
+// The path Compose mounts when the variable is unset: `${DOCKER_SOCK:-/var/run/docker.sock}` is the Docker socket.
+const withDefaults = (path: string): string =>
+  path.replace(/\$\{\w+:?-([^}]*)\}/g, "$1");
 
 function healthcheckWords(h: unknown): string[] {
   if (!isObject(h)) return [];

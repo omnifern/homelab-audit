@@ -197,6 +197,26 @@ test("HL002: the Docker socket is caught under /run as well as /var/run", () => 
   );
 });
 
+test("HL002: a socket path written as a variable's default is still the socket", () => {
+  const yaml = `services:
+  a:
+    image: traefik:3.1
+    volumes:
+      - \${DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock:ro
+  b:
+    image: traefik:3.1
+    volumes:
+      - \${DOCKER_SOCK}:/var/run/docker.sock:ro
+`;
+  const found = auditCompose(parseCompose(yaml)).filter(
+    (f) => f.rule === "HL002",
+  );
+  assert.deepEqual(
+    found.map((f) => f.service),
+    ["a"],
+  );
+});
+
 test("HL002: mounting /var/run or /run hands over the Docker socket, even read-only", () => {
   const yaml = `services:
   cadvisor:

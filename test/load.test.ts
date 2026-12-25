@@ -111,6 +111,31 @@ services:
   assert.equal(volumes[3].readOnly, true);
 });
 
+test("reads a volume whose host path is a variable with a default", () => {
+  const volumes = parseCompose(`
+services:
+  a:
+    volumes:
+      - \${DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock:ro
+      - \${DATA_DIR-/srv/data}/app:/data
+      - \${CONFIG_DIR}:/config:ro
+      - type: bind
+        source: \${ETC_DIR:-/etc}
+        target: /host/etc
+`).services[0].volumes;
+  assert.deepEqual(volumes[0], {
+    raw: "${DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock:ro",
+    source: "/var/run/docker.sock",
+    target: "/var/run/docker.sock",
+    readOnly: true,
+  });
+  assert.equal(volumes[1].source, "/srv/data/app");
+  assert.equal(volumes[1].target, "/data");
+  assert.equal(volumes[2].source, "${CONFIG_DIR}");
+  assert.equal(volumes[2].readOnly, true);
+  assert.equal(volumes[3].source, "/etc");
+});
+
 test("detects a restart policy from the deploy block", () => {
   const service = parseCompose(`
 services:
