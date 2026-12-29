@@ -202,3 +202,36 @@ services:
   assert.equal(cache.privileged, false);
   assert.equal(cache.hasRestartPolicy, true);
 });
+
+test("refuses YAML it can't read instead of auditing what's left of it", () => {
+  // The unclosed quote swallows the lines after it, `privileged: true` included.
+  const unclosed = `
+services:
+  web:
+    image: "nginx:1.27
+    restart: always
+    privileged: true
+`;
+  assert.throws(() => parseCompose(unclosed), /Missing closing "quote/);
+  const twice = `
+services:
+  web:
+    privileged: true
+    privileged: false
+`;
+  assert.throws(() => parseCompose(twice), /Map keys must be unique/);
+});
+
+test("still reads Compose's own tags and a file of several documents", () => {
+  const file = parseCompose(`
+services:
+  web:
+    image: nginx:1.27
+    ports: !reset []
+    volumes: !override
+      - /:/host
+---
+services: {}
+`);
+  assert.equal(file.services[0].volumes[0].source, "/");
+});

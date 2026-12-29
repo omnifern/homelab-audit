@@ -9,6 +9,10 @@ export function loadCompose(path: string): ComposeFile {
 export function parseCompose(text: string, path = "compose"): ComposeFile {
   // Compose files share settings through `<<: *anchor`, a YAML 1.1 merge key the yaml package leaves off by default.
   const document = parseDocument(text, { merge: true });
+  // parseDocument collects syntax errors instead of throwing, and toJS() then drops whatever it couldn't read, so a
+  // broken file would audit as clean. Several documents in one file are valid Compose, not a syntax error.
+  const broken = document.errors.find((e) => e.code !== "MULTIPLE_DOCS");
+  if (broken) throw broken;
   const doc = document.toJS() as unknown;
   const services: Service[] = [];
   const raw = isObject(doc) ? doc.services : undefined;

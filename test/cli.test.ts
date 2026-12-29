@@ -67,6 +67,23 @@ test("main returns 2 when the file is missing", () => {
   );
 });
 
+test("main returns 2, not a clean report, when the file isn't valid YAML", () => {
+  const dir = mkdtempSync(join(tmpdir(), "homelab-audit-"));
+  try {
+    const path = join(dir, "compose.yml");
+    writeFileSync(
+      path,
+      'services:\n  web:\n    image: "nginx:1.27\n    privileged: true\n',
+    );
+    assert.equal(
+      silent(() => main([path])),
+      2,
+    );
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
 test("--ignore leaves out the rules you've accepted, repeatable or comma-separated", () => {
   assert.deepEqual(
     parseFlags(["--ignore", "hl009,HL008", "--ignore", " HL008 "]).ignore,
