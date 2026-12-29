@@ -62,8 +62,11 @@ export function parseFlags(args: string[]): Flags {
         if (id.trim()) ignore.add(id.trim().toUpperCase());
     } else if (a === "--fail-on") {
       const v = args[++i];
-      if (v === "high" || v === "medium" || v === "low" || v === "none")
-        failOn = v;
+      if (v !== "high" && v !== "medium" && v !== "low" && v !== "none")
+        throw new Error(
+          `--fail-on needs high, medium, low or none, not ${v === undefined ? "nothing" : `"${v}"`}`,
+        );
+      failOn = v;
     } else paths.push(a);
   }
   return {
@@ -101,7 +104,13 @@ function discoverDefault(): string[] {
 }
 
 export function main(argv: string[]): number {
-  const flags = parseFlags(argv);
+  let flags: Flags;
+  try {
+    flags = parseFlags(argv);
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : String(err));
+    return 2;
+  }
   if (flags.help) {
     console.log(USAGE);
     return 0;

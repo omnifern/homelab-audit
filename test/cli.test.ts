@@ -60,6 +60,15 @@ test("main respects --fail-on none (report only, never fails)", () => {
   );
 });
 
+test("main returns 2 for a --fail-on it doesn't know, instead of falling back to high", () => {
+  for (const args of [["--fail-on", "med"], ["--fail-on"]])
+    assert.equal(
+      silent(() => main([fixture("clean.yml"), ...args])),
+      2,
+    );
+  assert.throws(() => parseFlags(["--fail-on", "med"]), /not "med"/);
+});
+
 test("main returns 2 when the file is missing", () => {
   assert.equal(
     silent(() => main(["definitely-not-here.yml"])),
