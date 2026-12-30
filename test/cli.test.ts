@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -202,4 +203,20 @@ test("a bad ignore file is a usage error, not a silent no-op", () => {
       );
     },
   );
+});
+
+test("runs when it's started through a link, as npm installs a command", () => {
+  const dir = mkdtempSync(join(tmpdir(), "homelab-audit-"));
+  try {
+    const link = join(dir, "homelab-audit");
+    symlinkSync(fileURLToPath(new URL("../src/cli.ts", import.meta.url)), link);
+    const run = spawnSync(
+      process.execPath,
+      [link, join(dir, "no-such-compose.yml")],
+      { encoding: "utf8" },
+    );
+    assert.equal(run.status, 2, run.stderr);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
 });
