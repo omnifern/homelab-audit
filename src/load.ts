@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { isMap, isScalar, parseDocument } from "yaml";
+import { isMap, isScalar, parseAllDocuments, parseDocument } from "yaml";
 import type { ComposeFile, EnvVar, Port, Service, Volume } from "./types.ts";
 
 export function loadCompose(path: string): ComposeFile {
@@ -26,6 +26,14 @@ export function parseCompose(text: string, path = "compose"): ComposeFile {
     }
   }
   return { path, services };
+}
+
+// How many documents after the first hold anything. Compose merges them into the first; only the first is audited.
+export function uncheckedDocuments(text: string): number {
+  return parseAllDocuments(text, { merge: true })
+    .slice(1)
+    .filter((d) => !(isScalar(d.contents) && d.contents.value === null))
+    .filter((d) => d.contents !== null).length;
 }
 
 const IGNORE = /#\s*homelab-audit:\s*ignore\s+((?:HL\d{3}[\s,]*)+)/gi;

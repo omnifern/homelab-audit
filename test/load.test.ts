@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseCompose } from "../src/load.ts";
+import { parseCompose, uncheckedDocuments } from "../src/load.ts";
 
 test("normalizes the port short, long, and numeric forms", () => {
   const ports = parseCompose(`
@@ -234,4 +234,13 @@ services:
 services: {}
 `);
   assert.equal(file.services[0].volumes[0].source, "/");
+});
+
+test("counts the documents after the first that hold something", () => {
+  const one = "services:\n  web:\n    image: nginx:1.27\n";
+  assert.equal(uncheckedDocuments(one), 0);
+  assert.equal(uncheckedDocuments("---\n" + one), 0);
+  assert.equal(uncheckedDocuments(one + "---\n"), 0);
+  assert.equal(uncheckedDocuments(one + "---\n# nothing\n"), 0);
+  assert.equal(uncheckedDocuments(one + "---\n" + one), 1);
 });

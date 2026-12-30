@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 import { auditCompose, countBySeverity } from "./audit.ts";
-import { parseCompose } from "./load.ts";
+import { parseCompose, uncheckedDocuments } from "./load.ts";
 import { renderReport } from "./render.ts";
 import { rules } from "./rules.ts";
 import { SEVERITY_ORDER } from "./types.ts";
@@ -166,6 +166,11 @@ export function main(argv: string[]): number {
         path,
         findings: findings.filter((f) => !flags.ignore.includes(f.rule)),
       });
+      const unchecked = uncheckedDocuments(text);
+      if (unchecked > 0)
+        console.error(
+          `${path}: only the first YAML document was checked, not the ${unchecked} after it`,
+        );
     } catch (err) {
       console.error(
         `cannot parse ${path}: ${err instanceof Error ? err.message : String(err)}`,
