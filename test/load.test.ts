@@ -55,8 +55,28 @@ services:
   assert.equal(ports[0].containerPort, 5432);
   assert.equal(ports[1].hostIp, "127.0.0.1");
   assert.equal(ports[1].containerPort, 80);
-  assert.equal(ports[2].hostIp, "${BIND_IP:-127.0.0.1}");
+  assert.equal(ports[2].hostIp, "127.0.0.1");
   assert.equal(ports[2].containerPort, 81);
+});
+
+test("reads a port's address and container port from their variables' defaults", () => {
+  const ports = parseCompose(`
+services:
+  a:
+    ports:
+      - "\${BIND_IP:-0.0.0.0}:5432:5432"
+      - "5432:\${PG_PORT:-5432}"
+      - "\${BIND_IP}:5432:5432"
+      - target: \${PG_PORT:-5432}
+        published: 5432
+        host_ip: \${BIND_IP:-127.0.0.1}
+`).services[0].ports;
+  assert.equal(ports[0].hostIp, "0.0.0.0");
+  assert.equal(ports[1].containerPort, 5432);
+  // no default: what it will be isn't in the file
+  assert.equal(ports[2].hostIp, "${BIND_IP}");
+  assert.equal(ports[3].containerPort, 5432);
+  assert.equal(ports[3].hostIp, "127.0.0.1");
 });
 
 test("normalizes environment as both map and list", () => {

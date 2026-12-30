@@ -153,8 +153,11 @@ function normalizePorts(v: unknown): Port[] {
     if (isObject(entry)) {
       return {
         raw: JSON.stringify(entry),
-        hostIp: typeof entry.host_ip === "string" ? entry.host_ip : undefined,
-        containerPort: toPort(entry.target),
+        hostIp:
+          typeof entry.host_ip === "string"
+            ? withDefaults(entry.host_ip)
+            : undefined,
+        containerPort: toPort(withDefaults(String(entry.target))),
       };
     }
     return { raw: String(entry) };
@@ -162,7 +165,7 @@ function normalizePorts(v: unknown): Port[] {
 }
 
 function parsePortString(s: string): Port {
-  const addr = s.split("/")[0];
+  const addr = withDefaults(s).split("/")[0];
   // Compose wraps an IPv6 host_ip in brackets, e.g. [::1]:8080:80
   const bracket = addr.match(/^\[([^\]]+)\]:(.+)$/);
   if (bracket) {
@@ -173,7 +176,7 @@ function parsePortString(s: string): Port {
       containerPort: toPort(tail[tail.length - 1]),
     };
   }
-  // A colon inside `${VAR:-default}` is Compose's, not a separator: "${DB_PORT:-5432}:5432" is two fields.
+  // A colon inside `${VAR:?message}` is Compose's, not a separator: "${DB_PORT:?unset}:5432" is two fields.
   const parts = addr.split(/:(?![^{]*\})/);
   if (parts.length === 1) return { raw: s, containerPort: toPort(parts[0]) };
   if (parts.length === 2) return { raw: s, containerPort: toPort(parts[1]) };
@@ -238,9 +241,10 @@ function parseVolumeString(s: string): Volume {
   };
 }
 
-// The path Compose mounts when the variable is unset: `${DOCKER_SOCK:-/var/run/docker.sock}` is the Docker socket.
-const withDefaults = (path: string): string =>
-  path.replace(/\$\{\w+:?-([^}]*)\}/g, "$1");
+// What Compose uses when the variable is unset: `${DOCKER_SOCK:-/var/run/docker.sock}` is the Docker socket, and
+// `${BIND_IP:-0.0.0.0}` publishes a port on every interface.
+const withDefaults = (text: string): string =>
+  text.replace(/\$\{\w+:?-([^}]*)\}/g, "$1");
 
 function healthcheckWords(h: unknown): string[] {
   if (!isObject(h)) return [];
