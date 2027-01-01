@@ -730,3 +730,41 @@ test("HL008: a deploy restart_policy with condition: none is no restart policy, 
   );
   assert.match(f[0].fix, /condition: any/);
 });
+
+test("HL003 and HL020: a secret written as a variable's default is flagged, an empty or nested default isn't", () => {
+  const yaml = `services:
+  db:
+    image: postgres:17.2
+    environment:
+      POSTGRES_PASSWORD: \${POSTGRES_PASSWORD:-changeme}
+  app:
+    image: app:1.0
+    environment:
+      - DATABASE_URL=postgres://\${DB_USER:-app}:\${DB_PASSWORD-changeme}@db/app
+  cache:
+    image: redis:7.4
+    command: redis-server --requirepass \${REDIS_PASSWORD:-changeme}
+    healthcheck:
+      test: ["CMD", "redis-cli", "--password=\${REDIS_PASSWORD:-changeme}", "ping"]
+  ok:
+    image: app:1.0
+    command: app --token \${TOKEN:-} serve
+    environment:
+      DB_PASSWORD: \${DB_PASSWORD:-}
+      API_KEY: \${API_KEY:?set it}
+      ADMIN_PASSWORD: \${ADMIN_PASSWORD:-\${DB_PASSWORD}}
+      DATABASE_URL: postgres://\${DB_USER:-app}:\${DB_PASSWORD}@db/app
+`;
+  const f = auditCompose(parseCompose(yaml)).filter(
+    (x) => x.rule === "HL003" || x.rule === "HL020",
+  );
+  assert.deepEqual(
+    f.map((x) => [x.service, x.rule]),
+    [
+      ["app", "HL003"],
+      ["cache", "HL020"],
+      ["cache", "HL020"],
+      ["db", "HL003"],
+    ],
+  );
+});

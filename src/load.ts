@@ -91,7 +91,10 @@ function normalizeService(name: string, s: Record<string, unknown>): Service {
     volumes: normalizeVolumes(s.volumes),
     capAdd: normalizeStringList(s.cap_add),
     securityOpt: normalizeStringList(s.security_opt),
-    args: [s.entrypoint, s.command].flatMap(normalizeStringList).flatMap(words),
+    args: [s.entrypoint, s.command]
+      .flatMap(normalizeStringList)
+      .flatMap(words)
+      .map(withDefaults),
     healthcheckArgs: healthcheckWords(s.healthcheck),
     privileged: s.privileged === true,
     readOnlyRootfs: s.read_only === true,
@@ -196,13 +199,16 @@ function normalizeEnv(v: unknown): EnvVar[] {
         const idx = e.indexOf("=");
         return idx === -1
           ? { key: e }
-          : { key: e.slice(0, idx), value: e.slice(idx + 1) };
+          : { key: e.slice(0, idx), value: withDefaults(e.slice(idx + 1)) };
       });
   }
   if (isObject(v)) {
     return Object.entries(v).map(([key, value]) => ({
       key,
-      value: value === null || value === undefined ? undefined : String(value),
+      value:
+        value === null || value === undefined
+          ? undefined
+          : withDefaults(String(value)),
     }));
   }
   return [];
@@ -241,8 +247,8 @@ function parseVolumeString(s: string): Volume {
   };
 }
 
-// What Compose uses when the variable is unset: `${DOCKER_SOCK:-/var/run/docker.sock}` is the Docker socket, and
-// `${BIND_IP:-0.0.0.0}` publishes a port on every interface.
+// What Compose uses when the variable is unset: `${DOCKER_SOCK:-/var/run/docker.sock}` is the Docker socket,
+// `${BIND_IP:-0.0.0.0}` publishes a port on every interface, and `${DB_PASSWORD:-changeme}` is a password in the file.
 const withDefaults = (text: string): string =>
   text.replace(/\$\{\w+:?-([^}]*)\}/g, "$1");
 
@@ -250,9 +256,9 @@ function healthcheckWords(h: unknown): string[] {
   if (!isObject(h)) return [];
   const test = normalizeStringList(h.test);
   const form = String(test[0] ?? "").toUpperCase();
-  return (
-    form === "CMD" || form === "CMD-SHELL" ? test.slice(1) : test
-  ).flatMap(words);
+  return (form === "CMD" || form === "CMD-SHELL" ? test.slice(1) : test)
+    .flatMap(words)
+    .map(withDefaults);
 }
 
 function runsHealthcheck(h: unknown): boolean {
