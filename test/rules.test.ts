@@ -768,3 +768,30 @@ test("HL003 and HL020: a secret written as a variable's default is flagged, an e
     ],
   );
 });
+
+test("HL003: a database image's password switches aren't secrets, but allowing no password is flagged", () => {
+  const yaml = `services:
+  on:
+    image: bitnami/mariadb:11.4
+    environment:
+      ALLOW_EMPTY_PASSWORD: "yes"
+  off:
+    image: bitnami/mariadb:11.4
+    environment:
+      ALLOW_EMPTY_PASSWORD: "no"
+  db:
+    image: mariadb:11.4
+    environment:
+      MYSQL_ALLOW_EMPTY_PASSWORD: "no"
+      MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_ROOT_PASSWORD: "yes"
+`;
+  const f = auditCompose(parseCompose(yaml)).filter((x) => x.rule === "HL003");
+  assert.deepEqual(f.map((x) => `${x.service}: ${x.message}`).sort(), [
+    "db: Allows an empty database password: MARIADB_ALLOW_EMPTY_ROOT_PASSWORD",
+    "db: Allows an empty database password: MYSQL_ALLOW_EMPTY_PASSWORD",
+    "db: Hardcoded secret in environment: MYSQL_ROOT_PASSWORD",
+    "on: Allows an empty database password: ALLOW_EMPTY_PASSWORD",
+  ]);
+});

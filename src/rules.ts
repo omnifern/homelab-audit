@@ -21,6 +21,13 @@ const WILDCARD_IPS = new Set(["", "0.0.0.0", "::", "::0", "0.0.0.0/0"]);
 const SECRET_KEY =
   /(pass(word|wd|phrase)?|secret|token|authkey|api[_-]?key|access[_-]?key|private[_-]?key|_key|secret_key_base)$/i;
 
+// Switches the database images read, not passwords: MYSQL_RANDOM_ROOT_PASSWORD=yes has the image make one up, and
+// ALLOW_EMPTY_PASSWORD=yes lets it start with none. Bitnami's images read yes or no there; the official ones'
+// MYSQL_ALLOW_EMPTY_PASSWORD and MARIADB_ALLOW_EMPTY_ROOT_PASSWORD are on with any value, "no" included.
+const RANDOM_PASSWORD = /(^|_)RANDOM(_ROOT)?_PASSWORD$/i;
+const EMPTY_PASSWORD = /(^|_)ALLOW_EMPTY(_ROOT)?_PASSWORD$/i;
+const SWITCHED_OFF = /^\s*(no|false|0)\s*$/i;
+
 // Docker takes a capability with or without its CAP_ prefix: CAP_SYS_ADMIN is SYS_ADMIN.
 const DANGEROUS_CAPS =
   /^(CAP_)?(SYS_ADMIN|NET_ADMIN|ALL|SYS_PTRACE|SYS_MODULE)$/i;
@@ -158,6 +165,20 @@ export const rules: Rule[] = [
     id: "HL003",
     check: (s): Finding[] =>
       s.env.flatMap((e): Finding[] => {
+        if (RANDOM_PASSWORD.test(e.key)) return [];
+        if (EMPTY_PASSWORD.test(e.key))
+          return !isLiteralSecret(e.value) ||
+            (/^ALLOW/i.test(e.key) && SWITCHED_OFF.test(e.value ?? ""))
+            ? []
+            : [
+                {
+                  rule: "HL003",
+                  severity: "high",
+                  service: s.name,
+                  message: `Allows an empty database password: ${e.key}`,
+                  fix: "Remove it and set the password from a `${VAR}` reference or a Docker secret",
+                },
+              ];
         const named =
           SECRET_KEY.test(e.key) &&
           !/public/i.test(e.key) &&
